@@ -72,6 +72,27 @@ def test_calibrate_flags_roughly_target_share(benign: list[str]) -> None:
     assert flagged <= len(benign) * 0.1
 
 
+def test_assess_matches_the_individual_checks(trained: MarkovModel) -> None:
+    for label in ["garden", "qzxjvkwpq", "k4g"]:
+        result = trained.assess(label)
+        assert math.isclose(result.score, trained.score(label))
+        assert result.scoreable == trained.is_scoreable(label)
+        assert result.suspicious == (trained.detection_score(label) < trained.threshold)  # type: ignore[operator]
+
+
+def test_assess_scores_once(trained: MarkovModel, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    original = trained.score
+    monkeypatch.setattr(trained, "score", lambda label: calls.append(label) or original(label))
+    trained.assess("qzxjvkwpq")
+    assert calls == ["qzxjvkwpq"]
+
+
+def test_assess_requires_threshold() -> None:
+    with pytest.raises(RuntimeError):
+        MarkovModel().fit(["abc"]).assess("abc")
+
+
 def test_is_suspicious_requires_threshold() -> None:
     with pytest.raises(RuntimeError):
         MarkovModel().fit(["abc"]).is_suspicious("abc")

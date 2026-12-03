@@ -54,12 +54,13 @@ def _score(model: MarkovModel, raw: str) -> ScoreResult | ScoreError:
     label = normalize(raw)
     if not label:
         return ScoreError(domain=raw, error=f"no scoreable label in {raw!r}")
+    result = model.assess(label)
     return ScoreResult(
         domain=raw,
         label=label,
-        score=model.score(label),
-        scoreable=model.is_scoreable(label),
-        suspicious=model.is_suspicious(label),
+        score=result.score,
+        scoreable=result.scoreable,
+        suspicious=result.suspicious,
     )
 
 

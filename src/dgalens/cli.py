@@ -6,6 +6,7 @@ import json
 import os
 import random
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
@@ -70,24 +71,15 @@ def score(
         label = normalize(raw)
         if not label:
             continue
-        value = model.score(label)
-        scoreable = model.is_scoreable(label)
-        suspicious = model.is_suspicious(label)
-        if only_suspicious and not suspicious:
+        result = model.assess(label)
+        if only_suspicious and not result.suspicious:
             continue
         if as_json:
-            row = {
-                "domain": raw,
-                "label": label,
-                "score": value,
-                "scoreable": scoreable,
-                "suspicious": suspicious,
-            }
-            typer.echo(json.dumps(row))
+            typer.echo(json.dumps({"domain": raw, "label": label, **asdict(result)}))
         else:
             # Display label only; JSON keeps scoreable and suspicious as separate facts.
-            verdict = "SUSPICIOUS" if suspicious else "ok" if scoreable else "short"
-            typer.echo(f"{value:8.4f}  {verdict:<10}  {raw}")
+            verdict = "SUSPICIOUS" if result.suspicious else "ok" if result.scoreable else "short"
+            typer.echo(f"{result.score:8.4f}  {verdict:<10}  {raw}")
 
 
 @app.command("eval")

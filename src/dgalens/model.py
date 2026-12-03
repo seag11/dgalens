@@ -6,6 +6,7 @@ import json
 import math
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,15 @@ START = "^"
 END = "$"
 
 FORMAT_VERSION = 1
+
+
+@dataclass(frozen=True)
+class Assessment:
+    """The model's view of one label, and the decision drawn from it."""
+
+    score: float  # mean log probability per transition; lower looks more generated
+    scoreable: bool  # False when the label is too short to judge
+    suspicious: bool  # whether to flag it
 
 
 class MarkovModel:
@@ -114,10 +124,17 @@ class MarkovModel:
         self.threshold = threshold
         return threshold
 
-    def is_suspicious(self, label: str) -> bool:
+    def assess(self, label: str) -> Assessment:
+        """Score ``label`` once and decide whether to flag it."""
         if self.threshold is None:
             raise RuntimeError("model has no threshold; call calibrate() first")
-        return self.detection_score(label) < self.threshold
+        score = self.score(label)
+        scoreable = self.is_scoreable(label)
+        # Same rule as detection_score(label) < threshold, without scoring twice.
+        return Assessment(score=score, scoreable=scoreable, suspicious=scoreable and score < self.threshold)
+
+    def is_suspicious(self, label: str) -> bool:
+        return self.assess(label).suspicious
 
     def _transitions(self, label: str) -> Iterable[tuple[str, str]]:
         padded = START * self.order + label + END
